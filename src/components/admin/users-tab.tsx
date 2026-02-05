@@ -1,18 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, getDocs, deleteDoc, doc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, query, where, writeBatch, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +16,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, Users, UserPlus, Calendar } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Loader2, Search, Trash2, RefreshCw, Users, UserPlus, Calendar, Save, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -42,6 +40,9 @@ export function UsersTab() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [editingUser, setEditingUser] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<Partial<User>>({});
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const fetchUsers = async () => {
@@ -103,6 +104,54 @@ export function UsersTab() {
       });
     } finally {
       setDeleting(null);
+    }
+  };
+
+  const handleEditUser = (user: User) => {
+    setEditingUser(user.id);
+    setEditForm({
+      displayName: user.displayName || '',
+      firstName: user.firstName || '',
+      lastName: user.lastName || '',
+      email: user.email || '',
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingUser(null);
+    setEditForm({});
+  };
+
+  const handleSaveUser = async (userId: string) => {
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, 'users', userId), {
+        displayName: editForm.displayName,
+        firstName: editForm.firstName,
+        lastName: editForm.lastName,
+      });
+
+      setUsers(users.map(u => 
+        u.id === userId 
+          ? { ...u, ...editForm }
+          : u
+      ));
+
+      toast({
+        title: 'Success',
+        description: 'User updated successfully',
+      });
+      setEditingUser(null);
+      setEditForm({});
+    } catch (error) {
+      console.error('Error updating user:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update user',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -199,68 +248,167 @@ export function UsersTab() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+      ) : filteredUsers.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No users found
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredUsers.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                  No users found
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredUsers.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">
-                    {user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'N/A'}
-                  </TableCell>
-                  <TableCell>{user.email || 'N/A'}</TableCell>
-                  <TableCell>
+        <Accordion type="single" collapsible className="w-full">
+          {filteredUsers.map((user) => (
+            <AccordionItem key={user.id} value={user.id}>
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center justify-between w-full pr-4">
+                  <div className="flex items-center gap-4">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                      <Users className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-medium">
+                        {user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'N/A'}
+                      </p>
+                      <p className="text-sm text-muted-foreground">{user.email || 'N/A'}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
                     {user.createdAt?.toDate?.()?.toLocaleDateString() || 'N/A'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
+                  </span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pl-14 pr-4 pb-2 space-y-4">
+                  {editingUser === user.id ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-sm font-medium">Display Name</label>
+                          <Input
+                            value={editForm.displayName || ''}
+                            onChange={(e) => setEditForm({ ...editForm, displayName: e.target.value })}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Email</label>
+                          <Input
+                            value={editForm.email || ''}
+                            disabled
+                            className="mt-1 bg-muted"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">First Name</label>
+                          <Input
+                            value={editForm.firstName || ''}
+                            onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Last Name</label>
+                          <Input
+                            value={editForm.lastName || ''}
+                            onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                            className="mt-1"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveUser(user.id)}
+                          disabled={saving}
+                        >
+                          {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                          Save
                         </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete User</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Are you sure you want to delete this user? This will also remove them from all communities they are a member of. This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDeleteUser(user.id)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                          >
-                            {deleting === user.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              'Delete'
-                            )}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCancelEdit}
+                        >
+                          <X className="h-4 w-4 mr-2" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Display Name:</span>
+                          <span className="ml-2 font-medium">{user.displayName || 'N/A'}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Email:</span>
+                          <span className="ml-2 font-medium">{user.email || 'N/A'}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">First Name:</span>
+                          <span className="ml-2 font-medium">{user.firstName || 'N/A'}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Last Name:</span>
+                          <span className="ml-2 font-medium">{user.lastName || 'N/A'}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">User ID:</span>
+                          <span className="ml-2 font-mono text-xs">{user.id}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Created:</span>
+                          <span className="ml-2 font-medium">
+                            {user.createdAt?.toDate?.()?.toLocaleString() || 'N/A'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEditUser(user)}
+                        >
+                          Edit
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete User</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete this user? This will also remove them from all communities they are a member of. This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteUser(user.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                {deleting === user.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  'Delete'
+                                )}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       )}
 
       <div className="mt-4 text-sm text-muted-foreground">

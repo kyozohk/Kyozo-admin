@@ -6,14 +6,6 @@ import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -24,7 +16,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, UserCheck, Shield, Crown } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Loader2, Search, Trash2, RefreshCw, UserCheck, Shield, Crown, Save, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -47,6 +45,9 @@ export function MembersTab() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [editingMember, setEditingMember] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<{ role: string; status: string }>({ role: '', status: '' });
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const fetchMembers = async () => {
@@ -121,6 +122,51 @@ export function MembersTab() {
       });
     } finally {
       setDeleting(null);
+    }
+  };
+
+  const handleEditMember = (member: Member) => {
+    setEditingMember(member.id);
+    setEditForm({
+      role: member.role || 'member',
+      status: member.status || 'active',
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMember(null);
+    setEditForm({ role: '', status: '' });
+  };
+
+  const handleSaveMember = async (memberId: string) => {
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, 'communityMembers', memberId), {
+        role: editForm.role,
+        status: editForm.status,
+      });
+
+      setMembers(members.map(m => 
+        m.id === memberId 
+          ? { ...m, role: editForm.role, status: editForm.status }
+          : m
+      ));
+
+      toast({
+        title: 'Success',
+        description: 'Member updated successfully',
+      });
+      setEditingMember(null);
+      setEditForm({ role: '', status: '' });
+    } catch (error) {
+      console.error('Error updating member:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update member',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -209,90 +255,191 @@ export function MembersTab() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+      ) : filteredMembers.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No members found
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Member</TableHead>
-              <TableHead>Community</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Joined</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredMembers.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  No members found
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredMembers.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{member.userDetails?.displayName || 'N/A'}</div>
-                      <div className="text-sm text-muted-foreground">{member.userDetails?.email || 'N/A'}</div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{member.communityName}</TableCell>
-                  <TableCell>
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      member.role === 'admin' ? 'bg-purple-100 text-purple-700' :
-                      member.role === 'owner' ? 'bg-blue-100 text-blue-700' :
-                      'bg-gray-100 text-gray-700'
+        <Accordion type="single" collapsible className="w-full">
+          {filteredMembers.map((member) => (
+            <AccordionItem key={member.id} value={member.id}>
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center justify-between w-full pr-4">
+                  <div className="flex items-center gap-4">
+                    <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                      member.role === 'owner' ? 'bg-amber-100' :
+                      member.role === 'admin' ? 'bg-purple-100' :
+                      'bg-blue-100'
                     }`}>
-                      {member.role}
-                    </span>
-                  </TableCell>
-                  <TableCell>
+                      {member.role === 'owner' ? (
+                        <Crown className="h-5 w-5 text-amber-600" />
+                      ) : member.role === 'admin' ? (
+                        <Shield className="h-5 w-5 text-purple-600" />
+                      ) : (
+                        <UserCheck className="h-5 w-5 text-blue-600" />
+                      )}
+                    </div>
+                    <div className="text-left">
+                      <p className="font-medium">{member.userDetails?.displayName || 'N/A'}</p>
+                      <p className="text-sm text-muted-foreground">{member.communityName}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                       member.status === 'active' ? 'bg-green-100 text-green-700' :
                       'bg-yellow-100 text-yellow-700'
                     }`}>
                       {member.status}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    {member.joinedAt?.toDate?.()?.toLocaleDateString() || 'N/A'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Remove Member</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Are you sure you want to remove this member from the community? This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDeleteMember(member)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pl-14 pr-4 pb-2 space-y-4">
+                  {editingMember === member.id ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-sm font-medium">Role</label>
+                          <select
+                            value={editForm.role}
+                            onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+                            className="mt-1 w-full px-3 py-2 border rounded-md text-sm"
                           >
-                            {deleting === member.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              'Remove'
-                            )}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+                            <option value="member">Member</option>
+                            <option value="admin">Admin</option>
+                            <option value="owner">Owner</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Status</label>
+                          <select
+                            value={editForm.status}
+                            onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                            className="mt-1 w-full px-3 py-2 border rounded-md text-sm"
+                          >
+                            <option value="active">Active</option>
+                            <option value="pending">Pending</option>
+                            <option value="suspended">Suspended</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveMember(member.id)}
+                          disabled={saving}
+                        >
+                          {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCancelEdit}
+                        >
+                          <X className="h-4 w-4 mr-2" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Member:</span>
+                          <span className="ml-2 font-medium">{member.userDetails?.displayName || 'N/A'}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Email:</span>
+                          <span className="ml-2 font-medium">{member.userDetails?.email || 'N/A'}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Community:</span>
+                          <span className="ml-2 font-medium">{member.communityName}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Role:</span>
+                          <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${
+                            member.role === 'admin' ? 'bg-purple-100 text-purple-700' :
+                            member.role === 'owner' ? 'bg-amber-100 text-amber-700' :
+                            'bg-gray-100 text-gray-700'
+                          }`}>
+                            {member.role}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Status:</span>
+                          <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${
+                            member.status === 'active' ? 'bg-green-100 text-green-700' :
+                            'bg-yellow-100 text-yellow-700'
+                          }`}>
+                            {member.status}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Joined:</span>
+                          <span className="ml-2 font-medium">
+                            {member.joinedAt?.toDate?.()?.toLocaleString() || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">User ID:</span>
+                          <span className="ml-2 font-mono text-xs">{member.userId}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Community ID:</span>
+                          <span className="ml-2 font-mono text-xs">{member.communityId}</span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEditMember(member)}
+                        >
+                          Edit
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Remove
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to remove this member from the community? This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteMember(member)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                {deleting === member.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  'Remove'
+                                )}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       )}
 
       <div className="mt-4 text-sm text-muted-foreground">

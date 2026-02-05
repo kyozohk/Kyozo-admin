@@ -17,7 +17,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, Image, FileText, Video, Music, HardDrive } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Loader2, Search, Trash2, RefreshCw, Image, FileText, Video, Music, HardDrive, ExternalLink, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -240,61 +246,134 @@ export function AssetsTab() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
-      ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {filteredAssets.length === 0 ? (
-            <div className="col-span-full text-center py-8 text-muted-foreground">
-              No assets found
-            </div>
-          ) : (
-            filteredAssets.map((asset) => (
-              <div key={asset.fullPath} className="border rounded-lg p-4 relative group">
-                <div className="aspect-square bg-muted rounded-md mb-2 flex items-center justify-center overflow-hidden">
-                  {asset.type === 'image' && asset.url ? (
-                    <img src={asset.url} alt={asset.name} className="object-cover w-full h-full" />
-                  ) : (
-                    <AssetIcon type={asset.type} />
-                  )}
-                </div>
-                <p className="text-sm truncate" title={asset.name}>{asset.name}</p>
-                <p className="text-xs text-muted-foreground capitalize">{asset.type}</p>
-                
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete Asset</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Are you sure you want to delete <strong>{asset.name}</strong>? This action cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => handleDeleteAsset(asset)}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      >
-                        {deleting === asset.fullPath ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          'Delete'
-                        )}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            ))
-          )}
+      ) : filteredAssets.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No assets found
         </div>
+      ) : (
+        <Accordion type="single" collapsible className="w-full">
+          {filteredAssets.map((asset) => (
+            <AccordionItem key={asset.fullPath} value={asset.fullPath}>
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center justify-between w-full pr-4">
+                  <div className="flex items-center gap-4">
+                    <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                      asset.type === 'image' ? 'bg-green-100' :
+                      asset.type === 'video' ? 'bg-purple-100' :
+                      asset.type === 'audio' ? 'bg-amber-100' :
+                      'bg-blue-100'
+                    }`}>
+                      {asset.type === 'image' ? (
+                        <Image className="h-5 w-5 text-green-600" />
+                      ) : asset.type === 'video' ? (
+                        <Video className="h-5 w-5 text-purple-600" />
+                      ) : asset.type === 'audio' ? (
+                        <Music className="h-5 w-5 text-amber-600" />
+                      ) : (
+                        <FileText className="h-5 w-5 text-blue-600" />
+                      )}
+                    </div>
+                    <div className="text-left">
+                      <p className="font-medium truncate max-w-[300px]">{asset.name}</p>
+                      <p className="text-sm text-muted-foreground capitalize">{asset.type}</p>
+                    </div>
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pl-14 pr-4 pb-2 space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {asset.type === 'image' && asset.url && (
+                      <div className="md:col-span-2">
+                        <label className="text-sm font-medium text-muted-foreground">Preview</label>
+                        <div className="mt-2 border rounded-lg overflow-hidden max-w-md">
+                          <img src={asset.url} alt={asset.name} className="w-full h-auto" />
+                        </div>
+                      </div>
+                    )}
+                    <div>
+                      <span className="text-muted-foreground text-sm">File Name:</span>
+                      <p className="font-medium text-sm break-all">{asset.name}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground text-sm">Type:</span>
+                      <p className="font-medium text-sm capitalize">{asset.type}</p>
+                    </div>
+                    <div className="md:col-span-2">
+                      <span className="text-muted-foreground text-sm">Full Path:</span>
+                      <p className="font-mono text-xs break-all">{asset.fullPath}</p>
+                    </div>
+                    {asset.url && (
+                      <div className="md:col-span-2">
+                        <span className="text-muted-foreground text-sm">URL:</span>
+                        <div className="flex items-center gap-2 mt-1">
+                          <p className="font-mono text-xs break-all flex-1 truncate">{asset.url}</p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              navigator.clipboard.writeText(asset.url || '');
+                              toast({
+                                title: 'Copied',
+                                description: 'URL copied to clipboard',
+                              });
+                            }}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    {asset.url && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => window.open(asset.url, '_blank')}
+                      >
+                        <ExternalLink className="h-4 w-4 mr-2" />
+                        Open
+                      </Button>
+                    )}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete Asset</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Are you sure you want to delete <strong>{asset.name}</strong>? This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleDeleteAsset(asset)}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          >
+                            {deleting === asset.fullPath ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              'Delete'
+                            )}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       )}
 
       <div className="mt-4 text-sm text-muted-foreground">

@@ -1,18 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +16,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, FileText, Calendar, Layers } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Loader2, Search, Trash2, RefreshCw, FileText, Calendar, Layers, Save, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -41,6 +39,9 @@ export function TemplatesTab() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<Partial<Template>>({});
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const fetchTemplates = async () => {
@@ -86,6 +87,51 @@ export function TemplatesTab() {
       });
     } finally {
       setDeleting(null);
+    }
+  };
+
+  const handleEditTemplate = (template: Template) => {
+    setEditingTemplate(template.id);
+    setEditForm({
+      name: template.name || '',
+      type: template.type || 'broadcast',
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingTemplate(null);
+    setEditForm({});
+  };
+
+  const handleSaveTemplate = async (templateId: string) => {
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, 'broadcastTemplates', templateId), {
+        name: editForm.name,
+        type: editForm.type,
+      });
+
+      setTemplates(templates.map(t => 
+        t.id === templateId 
+          ? { ...t, ...editForm }
+          : t
+      ));
+
+      toast({
+        title: 'Success',
+        description: 'Template updated successfully',
+      });
+      setEditingTemplate(null);
+      setEditForm({});
+    } catch (error) {
+      console.error('Error updating template:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update template',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -177,70 +223,153 @@ export function TemplatesTab() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+      ) : filteredTemplates.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No templates found
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredTemplates.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                  No templates found
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredTemplates.map((template) => (
-                <TableRow key={template.id}>
-                  <TableCell className="font-medium">{template.name}</TableCell>
-                  <TableCell>
-                    <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
-                      {template.type || 'broadcast'}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    {template.createdAt?.toDate?.()?.toLocaleDateString() || 'N/A'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete Template</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Are you sure you want to delete this template? This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDeleteTemplate(template.id)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+        <Accordion type="single" collapsible className="w-full">
+          {filteredTemplates.map((template) => (
+            <AccordionItem key={template.id} value={template.id}>
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center justify-between w-full pr-4">
+                  <div className="flex items-center gap-4">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                      <FileText className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-medium">{template.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {template.createdAt?.toDate?.()?.toLocaleDateString() || 'N/A'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                    {template.type || 'broadcast'}
+                  </span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pl-14 pr-4 pb-2 space-y-4">
+                  {editingTemplate === template.id ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-sm font-medium">Name</label>
+                          <Input
+                            value={editForm.name || ''}
+                            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Type</label>
+                          <select
+                            value={editForm.type || 'broadcast'}
+                            onChange={(e) => setEditForm({ ...editForm, type: e.target.value })}
+                            className="mt-1 w-full px-3 py-2 border rounded-md text-sm"
                           >
-                            {deleting === template.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              'Delete'
-                            )}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+                            <option value="broadcast">Broadcast</option>
+                            <option value="notification">Notification</option>
+                            <option value="announcement">Announcement</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveTemplate(template.id)}
+                          disabled={saving}
+                        >
+                          {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCancelEdit}
+                        >
+                          <X className="h-4 w-4 mr-2" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Name:</span>
+                          <span className="ml-2 font-medium">{template.name}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Type:</span>
+                          <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                            {template.type || 'broadcast'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Template ID:</span>
+                          <span className="ml-2 font-mono text-xs">{template.id}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Community ID:</span>
+                          <span className="ml-2 font-mono text-xs">{template.communityId}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Created:</span>
+                          <span className="ml-2 font-medium">
+                            {template.createdAt?.toDate?.()?.toLocaleString() || 'N/A'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEditTemplate(template)}
+                        >
+                          Edit
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Template</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete this template? This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteTemplate(template.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                {deleting === template.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  'Delete'
+                                )}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       )}
 
       <div className="mt-4 text-sm text-muted-foreground">

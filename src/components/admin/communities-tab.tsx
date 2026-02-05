@@ -1,18 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, getDocs, deleteDoc, doc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, query, where, writeBatch, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +16,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, Users, Building2, TrendingUp } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Loader2, Search, Trash2, RefreshCw, Users, Building2, TrendingUp, Save, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -43,6 +41,9 @@ export function CommunitiesTab() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [editingCommunity, setEditingCommunity] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<Partial<Community>>({});
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const fetchCommunities = async () => {
@@ -124,6 +125,53 @@ export function CommunitiesTab() {
       });
     } finally {
       setDeleting(null);
+    }
+  };
+
+  const handleEditCommunity = (community: Community) => {
+    setEditingCommunity(community.id);
+    setEditForm({
+      name: community.name || '',
+      handle: community.handle || '',
+      description: community.description || '',
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingCommunity(null);
+    setEditForm({});
+  };
+
+  const handleSaveCommunity = async (communityId: string) => {
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, 'communities', communityId), {
+        name: editForm.name,
+        handle: editForm.handle,
+        description: editForm.description,
+      });
+
+      setCommunities(communities.map(c => 
+        c.id === communityId 
+          ? { ...c, ...editForm }
+          : c
+      ));
+
+      toast({
+        title: 'Success',
+        description: 'Community updated successfully',
+      });
+      setEditingCommunity(null);
+      setEditForm({});
+    } catch (error) {
+      console.error('Error updating community:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update community',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -211,81 +259,168 @@ export function CommunitiesTab() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+      ) : filteredCommunities.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No communities found
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Handle</TableHead>
-              <TableHead>Members</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredCommunities.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                  No communities found
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredCommunities.map((community) => (
-                <TableRow key={community.id}>
-                  <TableCell className="font-medium">{community.name}</TableCell>
-                  <TableCell>
-                    <span className="text-muted-foreground">@</span>{community.handle}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                      {community.memberCount || 0}
+        <Accordion type="single" collapsible className="w-full">
+          {filteredCommunities.map((community) => (
+            <AccordionItem key={community.id} value={community.id}>
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center justify-between w-full pr-4">
+                  <div className="flex items-center gap-4">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                      <Building2 className="h-5 w-5 text-blue-600" />
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    {community.createdAt?.toDate?.()?.toLocaleDateString() || 'N/A'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
+                    <div className="text-left">
+                      <p className="font-medium">{community.name}</p>
+                      <p className="text-sm text-muted-foreground">@{community.handle}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">{community.memberCount || 0}</span>
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pl-14 pr-4 pb-2 space-y-4">
+                  {editingCommunity === community.id ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-sm font-medium">Name</label>
+                          <Input
+                            value={editForm.name || ''}
+                            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Handle</label>
+                          <Input
+                            value={editForm.handle || ''}
+                            onChange={(e) => setEditForm({ ...editForm, handle: e.target.value })}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <label className="text-sm font-medium">Description</label>
+                          <textarea
+                            value={editForm.description || ''}
+                            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                            className="mt-1 w-full px-3 py-2 border rounded-md text-sm min-h-[80px]"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveCommunity(community.id)}
+                          disabled={saving}
+                        >
+                          {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                          Save
                         </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete Community</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Are you sure you want to delete <strong>{community.name}</strong>? This will permanently delete:
-                            <ul className="list-disc list-inside mt-2 space-y-1">
-                              <li>All community members</li>
-                              <li>All posts and content</li>
-                              <li>All broadcast templates</li>
-                            </ul>
-                            <p className="mt-2 font-medium">This action cannot be undone.</p>
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDeleteCommunity(community.id)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                          >
-                            {deleting === community.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              'Delete Community'
-                            )}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCancelEdit}
+                        >
+                          <X className="h-4 w-4 mr-2" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Name:</span>
+                          <span className="ml-2 font-medium">{community.name}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Handle:</span>
+                          <span className="ml-2 font-medium">@{community.handle}</span>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground">Description:</span>
+                          <p className="mt-1 text-sm">{community.description || 'No description'}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Members:</span>
+                          <span className="ml-2 font-medium">{community.memberCount || 0}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Created:</span>
+                          <span className="ml-2 font-medium">
+                            {community.createdAt?.toDate?.()?.toLocaleString() || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Community ID:</span>
+                          <span className="ml-2 font-mono text-xs">{community.id}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Owner ID:</span>
+                          <span className="ml-2 font-mono text-xs">{community.ownerId}</span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEditCommunity(community)}
+                        >
+                          Edit
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Community</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete <strong>{community.name}</strong>? This will permanently delete:
+                                <ul className="list-disc list-inside mt-2 space-y-1">
+                                  <li>All community members</li>
+                                  <li>All posts and content</li>
+                                  <li>All broadcast templates</li>
+                                </ul>
+                                <p className="mt-2 font-medium">This action cannot be undone.</p>
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteCommunity(community.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                {deleting === community.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  'Delete Community'
+                                )}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       )}
 
       <div className="mt-4 text-sm text-muted-foreground">
