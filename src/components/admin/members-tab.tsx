@@ -24,8 +24,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw } from 'lucide-react';
+import { Loader2, Search, Trash2, RefreshCw, UserCheck, Shield, Crown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface Member {
   id: string;
@@ -129,8 +130,58 @@ export function MembersTab() {
     member.communityName?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const activeMembers = members.filter(m => m.status === 'active').length;
+  const adminCount = members.filter(m => m.role === 'admin').length;
+  const ownerCount = members.filter(m => m.role === 'owner').length;
+
   return (
-    <div className="bg-white rounded-lg border p-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total Memberships</p>
+                <p className="text-3xl font-bold text-kyozo-primary">{members.length}</p>
+                <p className="text-xs text-muted-foreground mt-1">{activeMembers} active</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                <UserCheck className="h-6 w-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Admins</p>
+                <p className="text-3xl font-bold text-purple-600">{adminCount}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-purple-100 flex items-center justify-center">
+                <Shield className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Owners</p>
+                <p className="text-3xl font-bold text-amber-600">{ownerCount}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center">
+                <Crown className="h-6 w-6 text-amber-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="bg-white rounded-lg border p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-xl font-semibold">Community Members</h2>
@@ -246,6 +297,7 @@ export function MembersTab() {
 
       <div className="mt-4 text-sm text-muted-foreground">
         Total: {filteredMembers.length} memberships
+      </div>
       </div>
     </div>
   );

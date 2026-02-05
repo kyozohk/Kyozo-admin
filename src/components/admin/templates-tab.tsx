@@ -24,8 +24,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw } from 'lucide-react';
+import { Loader2, Search, Trash2, RefreshCw, FileText, Calendar, Layers } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface Template {
   id: string;
@@ -92,8 +93,63 @@ export function TemplatesTab() {
     template.name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const now = new Date();
+  const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const templatesLast30Days = templates.filter(template => {
+    const createdAt = template.createdAt?.toDate?.();
+    return createdAt && createdAt >= last30Days;
+  }).length;
+
+  const uniqueCommunities = new Set(templates.map(t => t.communityId)).size;
+
   return (
-    <div className="bg-white rounded-lg border p-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total Templates</p>
+                <p className="text-3xl font-bold text-kyozo-primary">{templates.length}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                <FileText className="h-6 w-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">New This Month</p>
+                <p className="text-3xl font-bold text-green-600">{templatesLast30Days}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-green-100 flex items-center justify-center">
+                <Calendar className="h-6 w-6 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Communities Using</p>
+                <p className="text-3xl font-bold text-purple-600">{uniqueCommunities}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-purple-100 flex items-center justify-center">
+                <Layers className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="bg-white rounded-lg border p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-xl font-semibold">Broadcast Templates</h2>
@@ -189,6 +245,7 @@ export function TemplatesTab() {
 
       <div className="mt-4 text-sm text-muted-foreground">
         Total: {filteredTemplates.length} templates
+      </div>
       </div>
     </div>
   );

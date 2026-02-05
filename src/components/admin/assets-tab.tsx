@@ -17,8 +17,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, Image, FileText, Video, Music } from 'lucide-react';
+import { Loader2, Search, Trash2, RefreshCw, Image, FileText, Video, Music, HardDrive } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent } from '@/components/ui/card';
 
 const storage = getStorage(app);
 
@@ -146,8 +147,72 @@ export function AssetsTab() {
     asset.name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const imageCount = assets.filter(a => a.type === 'image').length;
+  const videoCount = assets.filter(a => a.type === 'video').length;
+  const audioCount = assets.filter(a => a.type === 'audio').length;
+  const documentCount = assets.filter(a => a.type === 'document').length;
+
   return (
-    <div className="bg-white rounded-lg border p-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total Assets</p>
+                <p className="text-3xl font-bold text-kyozo-primary">{assets.length}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                <HardDrive className="h-6 w-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Images</p>
+                <p className="text-3xl font-bold text-green-600">{imageCount}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-green-100 flex items-center justify-center">
+                <Image className="h-6 w-6 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Videos</p>
+                <p className="text-3xl font-bold text-purple-600">{videoCount}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-purple-100 flex items-center justify-center">
+                <Video className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Audio & Docs</p>
+                <p className="text-3xl font-bold text-amber-600">{audioCount + documentCount}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center">
+                <Music className="h-6 w-6 text-amber-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="bg-white rounded-lg border p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-xl font-semibold">Assets</h2>
@@ -234,6 +299,7 @@ export function AssetsTab() {
 
       <div className="mt-4 text-sm text-muted-foreground">
         Total: {filteredAssets.length} assets
+      </div>
       </div>
     </div>
   );

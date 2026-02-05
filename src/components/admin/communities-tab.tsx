@@ -24,8 +24,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw, Users } from 'lucide-react';
+import { Loader2, Search, Trash2, RefreshCw, Users, Building2, TrendingUp } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface Community {
   id: string;
@@ -131,8 +132,58 @@ export function CommunitiesTab() {
     community.handle?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const totalMembers = communities.reduce((sum, c) => sum + (c.memberCount || 0), 0);
+  const avgMembersPerCommunity = communities.length > 0 
+    ? Math.round(totalMembers / communities.length) 
+    : 0;
+
   return (
-    <div className="bg-white rounded-lg border p-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total Communities</p>
+                <p className="text-3xl font-bold text-kyozo-primary">{communities.length}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                <Building2 className="h-6 w-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total Members</p>
+                <p className="text-3xl font-bold text-green-600">{totalMembers}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-green-100 flex items-center justify-center">
+                <Users className="h-6 w-6 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Avg Members/Community</p>
+                <p className="text-3xl font-bold text-purple-600">{avgMembersPerCommunity}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-purple-100 flex items-center justify-center">
+                <TrendingUp className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="bg-white rounded-lg border p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-xl font-semibold">Communities</h2>
@@ -239,6 +290,7 @@ export function CommunitiesTab() {
 
       <div className="mt-4 text-sm text-muted-foreground">
         Total: {filteredCommunities.length} communities
+      </div>
       </div>
     </div>
   );

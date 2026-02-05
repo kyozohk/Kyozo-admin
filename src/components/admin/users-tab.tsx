@@ -24,8 +24,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Search, Trash2, RefreshCw } from 'lucide-react';
+import { Loader2, Search, Trash2, RefreshCw, Users, UserPlus, Calendar } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface User {
   id: string;
@@ -110,8 +111,67 @@ export function UsersTab() {
     user.displayName?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const now = new Date();
+  const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const usersLast7Days = users.filter(user => {
+    const createdAt = user.createdAt?.toDate?.();
+    return createdAt && createdAt >= last7Days;
+  }).length;
+
+  const usersLast30Days = users.filter(user => {
+    const createdAt = user.createdAt?.toDate?.();
+    return createdAt && createdAt >= last30Days;
+  }).length;
+
   return (
-    <div className="bg-white rounded-lg border p-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total Users</p>
+                <p className="text-3xl font-bold text-kyozo-primary">{users.length}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                <Users className="h-6 w-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">New This Week</p>
+                <p className="text-3xl font-bold text-green-600">{usersLast7Days}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-green-100 flex items-center justify-center">
+                <UserPlus className="h-6 w-6 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">New This Month</p>
+                <p className="text-3xl font-bold text-purple-600">{usersLast30Days}</p>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-purple-100 flex items-center justify-center">
+                <Calendar className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="bg-white rounded-lg border p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-xl font-semibold">Users</h2>
@@ -205,6 +265,7 @@ export function UsersTab() {
 
       <div className="mt-4 text-sm text-muted-foreground">
         Total: {filteredUsers.length} users
+      </div>
       </div>
     </div>
   );
