@@ -12,6 +12,7 @@ import { MembersTab } from '@/components/admin/members-tab';
 import { CommunitiesTab } from '@/components/admin/communities-tab';
 import { TemplatesTab } from '@/components/admin/templates-tab';
 import { AssetsTab } from '@/components/admin/assets-tab';
+import { WaitlistTab } from '@/components/admin/waitlist-tab';
 import { 
   Users, 
   UserCheck, 
@@ -19,7 +20,8 @@ import {
   FileText, 
   Image, 
   LogOut,
-  Loader2
+  Loader2,
+  ClipboardList
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -105,6 +107,10 @@ export default function DashboardPage() {
               <Image className="h-4 w-4" />
               Assets
             </TabsTrigger>
+            <TabsTrigger value="waitlist" className="gap-2">
+              <ClipboardList className="h-4 w-4" />
+              Waitlist
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="users">
@@ -125,6 +131,10 @@ export default function DashboardPage() {
 
           <TabsContent value="assets">
             <AssetsTab />
+          </TabsContent>
+
+          <TabsContent value="waitlist">
+            <WaitlistTab />
           </TabsContent>
         </Tabs>
       </main>
